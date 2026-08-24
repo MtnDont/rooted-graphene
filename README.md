@@ -5,9 +5,10 @@ GrapheneOS over the air updates (OTAs) patched with Magisk allowing for AVB and 
 Can be upgraded over the air using [Custota](https://github.com/chenxiaolong/Custota) and its own OTA server.  
 Allows for switching between magisk and rootless via OTA upgrades.
 
-> ⚠️ OS and root work in general. However, zygisk does not (and [likely never will](https://github.com/topjohnwu/Magisk/pull/7606)) 
+> ⚠️ OS and root work in general. However, with upstream magisk zygisk does not (and [likely never will](https://github.com/topjohnwu/Magisk/pull/7606))
 > work, leading to magisk being easily discovered by other apps and lots of banking apps not working.  
- See [below](#using-other-rooting-mechanisms) for alternatives.
+> As an alternative we offer [pixincreate's magisk](https://github.com/pixincreate/Magisk) that contains patches to make zygisk work. Before using it please note that this way you add another party to your supply chain that basically gains root acces to your device.  
+ See [below](#using-other-rooting-mechanisms) for more details and the reason why kernelsu cannot be integrated easily with this project.
 
 ## Supported devices
 
@@ -159,10 +160,17 @@ Alternative method to Web installer.
 
 Download [**factory image**](https://grapheneos.org/releases) and follow the [official instructions](https://grapheneos.org/install/cli)  to install GrapheneOS.
 
+**When downloading the "Install zip", change the last digit in the URL from `0` to `1`!**
+
+This way you get the [security-preview version](#173-sept-27-2025) right away and won't have to switch after installation.
+
+e.g. from `https://releases.grapheneos.org/tegu-install-2025122500.zip`  
+to `https://releases.grapheneos.org/tegu-install-2025122501.zip`
+
 TLDR:
 
 * Enable OEM unlocking
-* Obtain latest `fastboot`
+* Obtain latest `fastboot` (version >= 35.0.1, as earlier ones have issues with flashing dynamic partitions. GrapheneOS's [flash-all.sh](https://github.com/GrapheneOS/device_common/blob/1f5ba2671e4b04e3bd8899b3df2c5e30a894b35c/generate-factory-images-common.sh#L98) also enforces this)
 * Unlock Bootloader:
   Enable usb debugging and execute `adb reboot bootloader`, or
   > The easiest approach is to reboot the device and begin holding the volume down button until it boots up into the bootloader interface.
@@ -181,7 +189,7 @@ TLDR:
 
 Once GrapheneOS is installed
 
-* Download the [OTA from releases](https://github.com/rooted-graphene/ota/releases) with **the same version** that you just installed. 
+* Download the [OTA from releases](https://github.com/rooted-graphene/ota/releases) with **the same version** (except `00` at the end is `01`, see [security-preview](#173-sept-27-2025)) that you just installed. 
 * Obtain latest `fastboot`
 * Install [avbroot](https://github.com/chenxiaolong/avbroot)
 * Extract the partition images from the patched OTA that are different from the original.
@@ -229,6 +237,9 @@ Once GrapheneOS is installed
       `adb sideload <path to ota zip>`  
        to sideload the OTA
    5. After sideloading, select reboot to bootloader
+* If you installed using the web installer (or installed manually without security-preview) start the device and switch to the security-preview version during the startup wizard.  
+  Then return to the bootloader (e.g. by using the volume button).  
+  See [anouncement](#173-sept-27-2025) and [#202](https://github.com/schnatterer/rooted-graphene/issues/202#issuecomment-3620623595) for details.  
 * Lock the bootloader using the following command.
   This will trigger a data wipe again.
     ```bash
@@ -243,7 +254,7 @@ Once GrapheneOS is installed
 
 #### Set up OTA updates
 
-* [Disable system updater app](https://github.com/chenxiaolong/avbroot#ota-updates).
+* [Disable System Updater app](https://github.com/chenxiaolong/avbroot#ota-updates) (or block its network access) from Settings -> Apps -> See all apps -> (three-dot menu) -> Show system -> (find "System Updater" app).
 * Open Custota app and set the OTA server URL to point to this OTA server: https://rooted-graphene.github.io/ota/magisk
 
 Alternatively you could do updates manually via `adb sideload`:
@@ -357,6 +368,16 @@ Also, some parts of kernelsu seem to be closed source, which feels suspicious an
 Another alternative might be to use a version of magisk (like [the one maintained by pixincreate](https://github.com/pixincreate/Magisk)) that contains patches to make zygisk work.  
 This still has some limitations, like [certain modules checking for magisk's signature won't work](https://github.com/schnatterer/rooted-graphene/commit/da0cd817c2665798df46df1aeb7caef9d98b79d0#r141746606).
 
+This variant can be built as an additional `pixincreate` flavor, next to the regular `magisk` and `rootless` ones.  
+It is disabled by default, so it is never silently forced on existing users. Enable it by setting `SKIP_PIXINCREATE=false`
+(or the `skip-pixincreate` input in `release-single.yaml`). It requires `MAGISK_PREINIT_DEVICE` to be set, just like the regular magisk flavor,
+and it reuses `MAGISK_VERSION`, since the fork uses the same tags as upstream magisk.
+If you only want the `pixincreate` flavor, you can additionally set `SKIP_MAGISK=true`.
+
+The resulting OTAs are published as a separate flavor, so in Custota you would point to the `pixincreate` path of your OTA server, e.g.
+`https://rooted-graphene.github.io/ota/pixincreate`. As with the other flavors, you can switch between them via OTA updates.
+
+> ⚠️ By using this flavor you also have to trust the authors of that fork, in addition to everyone listed above.
 Another option [might be](https://github.com/schnatterer/rooted-graphene/pull/73#issuecomment-2666870886) Kitsune magisk.
 
 In general, using [magisk and especially zygisk with Graphene seems to have the risk of breaking things with every new release](https://github.com/chenxiaolong/avbroot/issues/213#issuecomment-1986637884).  
